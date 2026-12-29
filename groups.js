@@ -665,6 +665,7 @@
       ring.classList.add('tapped');
       setTimeout(function () { ring.classList.remove('tapped'); }, 340);
     });
+    if (g.closed) { ring.disabled = true; ring.classList.add('gr-ring-closed'); }
     sab.appendChild(ring);
     bodyEl.appendChild(sab);
 
@@ -691,7 +692,7 @@
     strip.appendChild(sess);
     bodyEl.appendChild(strip);
 
-    bodyEl.appendChild(el('div', 'gr-foot', T('localShort')));
+    bodyEl.appendChild(el('div', 'gr-foot' + (g.closed ? ' gr-foot-closed' : ''), g.closed ? T('closedNote') : T('localShort')));
 
     // ===== المزيد (مطوي): الأعضاء والنشاط والترتيب والدعوة والإعدادات =====
     var more = el('details', 'gr-more');

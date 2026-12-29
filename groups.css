@@ -204,3 +204,6 @@
 .groups-page .gr-more-sum::-webkit-details-marker { display: none; }
 .groups-page .gr-more[open] .gr-more-sum { margin-bottom: 10px; }
 .groups-page .gr-more-body { padding-bottom: 6px; }
+
+.groups-page .gr-ring-closed { opacity: .45; pointer-events: none; }
+.groups-page .gr-foot-closed { color: var(--gold); opacity: .9; font-weight: 700; }
