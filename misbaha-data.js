@@ -135,6 +135,7 @@
     pending: queued,
     flush: flush,
     close: function (sid) { return rpc('close_group', { p_group: sid }); },
+    exportGroup: function (sid) { return rpc('group_export', { p_group: sid }); },
     approve: function (mid, ok) { return rpc('approve_member', { p_member: mid, p_ok: !!ok }); },
     remove: function (mid) { return rpc('remove_member', { p_member: mid }); },
     setGoal: function (sid, goal) { return rpc('set_goal', { p_group: sid, p_goal: parseInt(goal, 10) || 0 }); },

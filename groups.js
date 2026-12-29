@@ -43,6 +43,7 @@
       tapHint: 'اضغط المسبحة لتسجيل استغفار', noCountYet: 'لم يبدأ بعد',
       addedToday: ' أضاف ', addedTodayTail: ' استغفارًا اليوم', startedToday: ' بدأ مشاركته اليوم',
       moreH: 'الأعضاء والنشاط والترتيب', localShort: 'متصل · البيانات مشتركة مع أعضاء المجموعة',
+      exportData: 'تصدير بيانات المجموعة (JSON)', exportDone: 'تم تنزيل نسخة من بيانات المجموعة.', exportFail: 'تعذّر التصدير، تأكد من الاتصال.',
       noGroup: 'لست في مجموعة بعد.', left: 'بقي', membersMax: 'حتى 10 أعضاء في النسخة التجريبية',
       joinViaLink: 'دعوة للانضمام إلى', already: 'أنت عضو بالفعل.', refresh: 'تحديث',
       localJoin: 'هذا رابط دعوة. النسخة التجريبية تحفظ البيانات على جهاز واحد فقط، فطلب الانضمام من جهاز صديق يعمل بعد ربط قاعدة البيانات. تقدر تجرّب التدفق كامل على هذا الجهاز.',
@@ -81,6 +82,7 @@
       tapHint: 'Tap the misbaha to add one istighfar', noCountYet: 'not started yet',
       addedToday: ' added ', addedTodayTail: ' istighfar today', startedToday: ' started today',
       moreH: 'Members, activity and ranking', localShort: 'Live · shared with your group',
+      exportData: 'Export group data (JSON)', exportDone: 'A copy of the group data was downloaded.', exportFail: 'Export failed — check the connection.',
       noGroup: 'You are not in a group yet.', left: 'left', membersMax: 'Up to 10 members in this preview',
       joinViaLink: 'Invitation to join', already: 'You are already a member.', refresh: 'Refresh',
       localJoin: 'This is an invite link. The preview stores data on one device only, so a friend’s request works once the database is connected. You can still try the full flow on this device.',
@@ -812,6 +814,22 @@
       rw.appendChild(rb);
       sf.appendChild(rw);
       inner.appendChild(sf);
+      var ex = btn(T('exportData'), '', function () {
+        var Re = window.MisbahaRemote;
+        if (!Re || !g.sid) { notice = T('exportFail'); render(); return; }
+        Re.exportGroup(g.sid).then(function (data) {
+          if (!data) { notice = T('exportFail'); render(); return; }
+          var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'misbaha-group-' + (g.name || 'export').replace(/[^\w\u0600-\u06FF-]+/g, '_') + '-' + new Date().toISOString().slice(0, 10) + '.json';
+          document.body.appendChild(a); a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+          notice = T('exportDone'); render();
+        }).catch(function () { notice = T('exportFail'); render(); });
+      });
+      ex.id = 'gr-export';
+      inner.appendChild(ex);
       inner.appendChild(btn(T('close2'), 'danger', function () {
         if (!window.confirm(T('confirmClose'))) return;
         api.closeGroup(g.id); render();
