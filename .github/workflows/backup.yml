@@ -1,0 +1,43 @@
+name: backup
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+jobs:
+  dump-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Dump the groups database
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -e
+          pg_dump -h db.rfwfzqhnqjoqqcgwrcqb.supabase.co -p 5432 -U postgres -d postgres \
+            --no-owner --no-privileges -f backup.sql
+          echo "dump bytes: $(wc -c < backup.sql)"
+      - name: Restore into a scratch database and compare row counts
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -e
+          CONN="host=db.rfwfzqhnqjoqqcgwrcqb.supabase.co port=5432 user=postgres dbname=postgres"
+          before=$(psql "$CONN" -tAc "select (select count(*) from groups)||','||(select count(*) from group_members)||','||(select count(*) from daily_contributions)")
+          echo "live counts (groups,members,contributions): $before"
+          psql "$CONN" -v ON_ERROR_STOP=1 -c "drop database if exists restore_check" \
+            -c "create database restore_check"
+          psql "host=db.rfwfzqhnqjoqqcgwrcqb.supabase.co port=5432 user=postgres dbname=restore_check" \
+            -v ON_ERROR_STOP=1 -f backup.sql > /dev/null
+          after=$(psql "host=db.rfwfzqhnqjoqqcgwrcqb.supabase.co port=5432 user=postgres dbname=restore_check" -tAc \
+            "select (select count(*) from groups)||','||(select count(*) from group_members)||','||(select count(*) from daily_contributions)")
+          echo "restored counts: $after"
+          psql "$CONN" -c "drop database restore_check"
+          if [ "$before" != "$after" ]; then echo "RESTORE MISMATCH"; exit 1; fi
+          echo "RESTORE VERIFIED"
+      - name: Keep the dump
+        uses: actions/upload-artifact@v4
+        with:
+          name: misbaha-groups-dump
+          path: backup.sql
+          retention-days: 90
