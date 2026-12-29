@@ -659,7 +659,7 @@
       if (e) e.preventDefault();
       window.MisbahaGroupsAPI.addSelf(g.id, 1);
       var Rt = window.MisbahaRemote;
-      if (Rt && g.sid && Rt.available()) Rt.addCount(g.sid, 1).catch(function () {});
+      if (Rt && g.sid) Rt.addCount(g.sid, 1).catch(function () {});
       session.n += 1;
       paintNumbers();
       ring.classList.add('tapped');
@@ -890,7 +890,7 @@
       window.MisbahaGroupsAPI.addCount(delta);
       try {
         var Rc = window.MisbahaRemote;
-        if (Rc && Rc.available()) {
+        if (Rc) {
           var mg = myGroup();
           if (mg && mg.sid) Rc.addCount(mg.sid, delta).catch(function () {});
         }
