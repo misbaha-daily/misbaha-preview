@@ -239,6 +239,8 @@
     page.setAttribute('aria-hidden', 'false');
     tab = 'group';
     render();
+    syncStart();
+    pullMyGroups();
   }
   function hide() {
     if (!page) return;
@@ -248,6 +250,42 @@
 
   function myGroup() { var g = window.MisbahaGroupsAPI.myGroups(); return g.length ? g[0] : null; }
   function isOwner(g) { return g && g.ownerId === window.MisbahaGroupsAPI.me().deviceId; }
+
+  var syncTimer = null;
+  function memberSig() {
+    var g = myGroup();
+    if (!g) return '';
+    var api = window.MisbahaGroupsAPI;
+    return api.members(g.id).map(function (m) { return m.id + ':' + m.status + ':' + m.name; }).join(',') + '|' + api.requests(g.id).length;
+  }
+  function refreshFromRemote() {
+    var R = window.MisbahaRemote;
+    if (!R || !R.available()) return;
+    var g = myGroup();
+    if (!g || !g.sid) return;
+    var before = memberSig();
+    R.snapshot(g.sid).then(function () {
+      if (!page || !rootEl.classList.contains('groups-open')) return;
+      if (memberSig() !== before) render(); else paintNumbers();
+    }).catch(function () {});
+  }
+  function pullMyGroups() {
+    var R = window.MisbahaRemote;
+    if (!R || !R.available() || myGroup()) return;
+    R.myGroups().then(function (rows) {
+      if (!rows || !rows.length) return;
+      return R.snapshot(rows[0].id).then(function () {
+        if (page && rootEl.classList.contains('groups-open')) render();
+      });
+    }).catch(function () {});
+  }
+
+  function syncStart() {
+    if (syncTimer) return;
+    syncTimer = setInterval(function () {
+      try { if (rootEl.classList.contains('groups-open') && tab === 'group') refreshFromRemote(); } catch (e) {}
+    }, 6000);
+  }
 
   function render() {
     if (!page) return;
@@ -282,15 +320,26 @@
       w.appendChild(p[1]);
       f.appendChild(w);
     });
-    f.appendChild(btn(T('create'), 'primary', function () {
+    var createBtn = btn(T('create'), 'primary', function () {
       var name = (n.value || '').trim();
       if (!name) { n.focus(); return; }
       var api = window.MisbahaGroupsAPI;
       if (!api.me().name) api.setName(T('you'));
-      api.create({ name: name, desc: d.value, goal: go.value });
-      notice = T('created');
-      render();
-    }));
+      var R = window.MisbahaRemote;
+      if (R && R.available()) {
+        createBtn.disabled = true;
+        R.createGroup(name, d.value, go.value, api.me().name || T('you')).then(function () {
+          notice = T('created'); render();
+        }).catch(function () {
+          api.create({ name: name, desc: d.value, goal: go.value });
+          notice = T('created'); render();
+        });
+      } else {
+        api.create({ name: name, desc: d.value, goal: go.value });
+        notice = T('created'); render();
+      }
+    });
+    f.appendChild(createBtn);
     f.appendChild(el('div', 'aw-sub', T('membersMax')));
     bodyEl.appendChild(f);
 
@@ -316,15 +365,29 @@
     var api = window.MisbahaGroupsAPI;
     var g = api.byInvite(code);
     if (!g) {
-      // النسخة التجريبية محلية: لا يمكن قراءة مجموعة من جهاز آخر قبل ربط القاعدة
+      var R = window.MisbahaRemote;
       bodyEl.appendChild(el('h3', 'aw-h', T('joinH')));
-      bodyEl.appendChild(el('div', 'aw-sub', T('localJoin')));
-      bodyEl.appendChild(btn(T('demoFlow'), '', function () {
-        var mine = myGroup();
-        if (!mine) { notice = T('none'); render(); return; }
-        api.joinRequest(mine.id, T('demoName'));
-        tab = 'req'; notice = T('demoAdded'); render();
+      bodyEl.appendChild(el('div', 'aw-sub', T('joinViaLink') + ' ' + code));
+      var jf = el('div', 'aw-form');
+      var jn = el('input', 'aw-input');
+      jn.type = 'text'; jn.id = 'gr-join-name'; jn.maxLength = 40; jn.placeholder = T('yourNamePh');
+      jn.value = api.me().name || '';
+      var jw = el('div', 'aw-field');
+      jw.appendChild(el('label', 'aw-label', T('yourName')));
+      jw.appendChild(jn);
+      jf.appendChild(jw);
+      jf.appendChild(btn(T('sendReq'), 'primary', function () {
+        var nm = (jn.value || '').trim();
+        if (!nm) { notice = T('nameErr'); render(); return; }
+        api.setName(nm);
+        if (!R || !R.available()) { notice = T('localJoin'); render(); return; }
+        R.join(code, nm).then(function (res) {
+          notice = res === 'pending' ? T('waiting') : (res === 'exists' ? T('already') : (res === 'full' ? T('full') : (res === 'closed' ? T('closedNote') : T('codeErr'))));
+          history.replaceState(null, '', location.pathname);
+          render();
+        }).catch(function () { notice = T('localJoin'); render(); });
       }));
+      bodyEl.appendChild(jf);
       return;
     }
     var api0 = window.MisbahaGroupsAPI;
@@ -591,6 +654,8 @@
     ring.addEventListener('click', function (e) {
       if (e) e.preventDefault();
       window.MisbahaGroupsAPI.addSelf(g.id, 1);
+      var Rt = window.MisbahaRemote;
+      if (Rt && g.sid && Rt.available()) Rt.addCount(g.sid, 1).catch(function () {});
       session.n += 1;
       paintNumbers();
       ring.classList.add('tapped');
@@ -688,6 +753,8 @@
           r.appendChild(btn('✕', 'danger', function () {
             if (!window.confirm(T('confirmRemove'))) return;
             api.removeMember(g.id, m.id); render();
+            var Rm = window.MisbahaRemote;
+            if (Rm && g.sid) Rm.remove(m.id).then(refreshFromRemote).catch(function () {});
           }));
         }
         inner.appendChild(r);
@@ -724,10 +791,18 @@
       gi.inputMode = 'numeric';
       gw.appendChild(gi);
       sf.appendChild(gw);
-      var gb = btn(T('save'), '', function () { api.setGoal(g.id, gi.value); notice = T('saved'); render(); });
+      var gb = btn(T('save'), '', function () {
+        api.setGoal(g.id, gi.value); notice = T('saved'); render();
+        var Rg = window.MisbahaRemote;
+        if (Rg && g.sid) Rg.setGoal(g.sid, gi.value).then(refreshFromRemote).catch(function () {});
+      });
       sf.appendChild(gb);
       var rw = el('div', 'aw-field');
-      var rb = btn((g.showRanking === false ? T('showRanking') : T('hideRanking')), '', function () { api.setRanking(g.id, g.showRanking === false); render(); });
+      var rb = btn((g.showRanking === false ? T('showRanking') : T('hideRanking')), '', function () {
+        api.setRanking(g.id, g.showRanking === false); render();
+        var Rr = window.MisbahaRemote;
+        if (Rr && g.sid) Rr.setRanking(g.sid, g.showRanking === false).then(refreshFromRemote).catch(function () {});
+      });
       rb.id = 'gr-rank-toggle';
       rw.appendChild(rb);
       sf.appendChild(rw);
@@ -768,8 +843,16 @@
       main.appendChild(el('div', 'aw-row-title', m.name));
       main.appendChild(el('div', 'aw-row-meta', T('pending')));
       r.appendChild(main);
-      r.appendChild(btn(T('accept'), 'primary', function () { api.setStatus(g.id, m.id, 'active'); render(); }));
-      r.appendChild(btn(T('reject'), 'danger', function () { api.setStatus(g.id, m.id, 'rejected'); render(); }));
+      r.appendChild(btn(T('accept'), 'primary', function () {
+        api.setStatus(g.id, m.id, 'active'); render();
+        var R = window.MisbahaRemote;
+        if (R && g.sid) R.approve(m.id, true).then(refreshFromRemote).catch(function () {});
+      }));
+      r.appendChild(btn(T('reject'), 'danger', function () {
+        api.setStatus(g.id, m.id, 'rejected'); render();
+        var R = window.MisbahaRemote;
+        if (R && g.sid) R.approve(m.id, false).then(refreshFromRemote).catch(function () {});
+      }));
       bodyEl.appendChild(r);
     });
   }
@@ -799,6 +882,13 @@
     else delta = s.count - lastCount;
     if (delta > 0 && isIstighfar(s.dhikr)) {
       window.MisbahaGroupsAPI.addCount(delta);
+      try {
+        var Rc = window.MisbahaRemote;
+        if (Rc && Rc.available()) {
+          var mg = myGroup();
+          if (mg && mg.sid) Rc.addCount(mg.sid, delta).catch(function () {});
+        }
+      } catch (e) {}
       if (rootEl.classList.contains('groups-open')) render();
     }
     lastCount = s.count; lastTarget = s.target; lastRound = s.round; lastDhikr = s.dhikr;
