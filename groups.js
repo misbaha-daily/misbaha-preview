@@ -42,7 +42,7 @@
       sessionH: 'هذه الجلسة', resetSession: 'تصفير', confirmReset: 'تصفير عداد هذه الجلسة؟ مجموع المجموعة لا يتأثر.',
       tapHint: 'اضغط المسبحة لتسجيل استغفار', noCountYet: 'لم يبدأ بعد',
       addedToday: ' أضاف ', addedTodayTail: ' استغفارًا اليوم', startedToday: ' بدأ مشاركته اليوم',
-      moreH: 'الأعضاء والنشاط والترتيب', localShort: 'نسخة تجريبية · البيانات على هذا الجهاز',
+      moreH: 'الأعضاء والنشاط والترتيب', localShort: 'متصل · البيانات مشتركة مع أعضاء المجموعة',
       noGroup: 'لست في مجموعة بعد.', left: 'بقي', membersMax: 'حتى 10 أعضاء في النسخة التجريبية',
       joinViaLink: 'دعوة للانضمام إلى', already: 'أنت عضو بالفعل.', refresh: 'تحديث',
       localJoin: 'هذا رابط دعوة. النسخة التجريبية تحفظ البيانات على جهاز واحد فقط، فطلب الانضمام من جهاز صديق يعمل بعد ربط قاعدة البيانات. تقدر تجرّب التدفق كامل على هذا الجهاز.',
@@ -80,7 +80,7 @@
       sessionH: 'This session', resetSession: 'Reset', confirmReset: 'Reset this session’s counter? The group total is not affected.',
       tapHint: 'Tap the misbaha to add one istighfar', noCountYet: 'not started yet',
       addedToday: ' added ', addedTodayTail: ' istighfar today', startedToday: ' started today',
-      moreH: 'Members, activity and ranking', localShort: 'Preview · data stays on this device',
+      moreH: 'Members, activity and ranking', localShort: 'Live · shared with your group',
       noGroup: 'You are not in a group yet.', left: 'left', membersMax: 'Up to 10 members in this preview',
       joinViaLink: 'Invitation to join', already: 'You are already a member.', refresh: 'Refresh',
       localJoin: 'This is an invite link. The preview stores data on one device only, so a friend’s request works once the database is connected. You can still try the full flow on this device.',
@@ -314,7 +314,8 @@
     var n = el('input', 'aw-input'); n.type = 'text'; n.id = 'gr-name'; n.maxLength = 40; n.placeholder = T('namePh');
     var d = el('input', 'aw-input'); d.type = 'text'; d.id = 'gr-desc'; d.maxLength = 120; d.placeholder = T('descL');
     var go = el('input', 'aw-input'); go.type = 'number'; go.id = 'gr-goal'; go.min = '0'; go.max = '1000000'; go.value = '1000'; go.inputMode = 'numeric';
-    [['nameL', n], ['descL', d], ['goalL', go]].forEach(function (p) {
+    var on = el('input', 'aw-input'); on.type = 'text'; on.id = 'gr-owner-name'; on.maxLength = 40; on.placeholder = T('yourNamePh'); on.value = window.MisbahaGroupsAPI.me().name || '';
+    [['nameL', n], ['yourName', on], ['descL', d], ['goalL', go]].forEach(function (p) {
       var w = el('div', 'aw-field');
       w.appendChild(el('label', 'aw-label', T(p[0])));
       w.appendChild(p[1]);
@@ -324,6 +325,9 @@
       var name = (n.value || '').trim();
       if (!name) { n.focus(); return; }
       var api = window.MisbahaGroupsAPI;
+      var onEl = document.getElementById('gr-owner-name');
+      var onVal = onEl ? (onEl.value || '').trim() : '';
+      if (onVal) api.setName(onVal);
       if (!api.me().name) api.setName(T('you'));
       var R = window.MisbahaRemote;
       if (R && R.available()) {
