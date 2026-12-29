@@ -38,6 +38,10 @@
       goalCongrats: 'وصلت المجموعة إلى هدف اليوم', cheerStart: 'ابدأ بأول استغفار، والباقي يأتي.',
       cheerStreak: 'مشاركتك متتابعة، بارك الله فيك.', cheerGo: 'استمر، خطوة كل يوم تكفي.',
       cheerGoal: 'هدف اليوم تحقق، تقبّل الله منكم جميعاً.',
+      totalToday: 'استغفار المجموعة اليوم', activityH: 'نشاط المجموعة اليوم',
+      sessionH: 'هذه الجلسة', resetSession: 'تصفير', confirmReset: 'تصفير عداد هذه الجلسة؟ مجموع المجموعة لا يتأثر.',
+      tapHint: 'اضغط المسبحة لتسجيل استغفار', noCountYet: 'لم يبدأ بعد',
+      addedToday: ' أضاف ', addedTodayTail: ' استغفارًا اليوم', startedToday: ' بدأ مشاركته اليوم',
       noGroup: 'لست في مجموعة بعد.', left: 'بقي', membersMax: 'حتى 10 أعضاء في النسخة التجريبية',
       joinViaLink: 'دعوة للانضمام إلى', already: 'أنت عضو بالفعل.', refresh: 'تحديث',
       localJoin: 'هذا رابط دعوة. النسخة التجريبية تحفظ البيانات على جهاز واحد فقط، فطلب الانضمام من جهاز صديق يعمل بعد ربط قاعدة البيانات. تقدر تجرّب التدفق كامل على هذا الجهاز.',
@@ -71,6 +75,10 @@
       goalCongrats: 'The group reached today’s goal', cheerStart: 'Start with one istighfar; the rest follows.',
       cheerStreak: 'You are showing up consistently.', cheerGo: 'Keep going, one small step a day is enough.',
       cheerGoal: 'Today’s goal is complete, may Allah accept it from all of you.',
+      totalToday: 'Group istighfar today', activityH: 'Today’s group activity',
+      sessionH: 'This session', resetSession: 'Reset', confirmReset: 'Reset this session’s counter? The group total is not affected.',
+      tapHint: 'Tap the misbaha to add one istighfar', noCountYet: 'not started yet',
+      addedToday: ' added ', addedTodayTail: ' istighfar today', startedToday: ' started today',
       noGroup: 'You are not in a group yet.', left: 'left', membersMax: 'Up to 10 members in this preview',
       joinViaLink: 'Invitation to join', already: 'You are already a member.', refresh: 'Refresh',
       localJoin: 'This is an invite link. The preview stores data on one device only, so a friend’s request works once the database is connected. You can still try the full flow on this device.',
@@ -375,6 +383,27 @@
     if (c) { try { c.focus({ preventScroll: true }); } catch (e) {} }
   }
 
+  var session = { gid: null, n: 0 };
+
+  function firstLetter(name) {
+    var s = String(name || '').replace(/^\s+/, '');
+    return s ? s.charAt(0) : '؟';
+  }
+  function avatar(name, cls) { return el('span', 'gr-av ' + (cls || ''), firstLetter(name)); }
+
+  function activityLines(mem, counts, daysMap, me) {
+    var out = [];
+    mem.forEach(function (m) {
+      var c = counts[m.id] || 0;
+      var d = daysMap[m.id] ? Object.keys(daysMap[m.id]).length : 0;
+      var isMe = m.deviceId === me.deviceId;
+      if (c > 0) out.push({ n: m.name, me: isMe, c: c, k: 0, text: m.name + T('addedToday') + c + T('addedTodayTail') });
+      else if (d === 0) out.push({ n: m.name, me: isMe, c: 0, k: 1, text: m.name + T('startedToday') });
+    });
+    out.sort(function (a, b) { return (a.k - b.k) || (b.c - a.c); });
+    return out.slice(0, 5);
+  }
+
   function renderGroup(g) {
     var api = window.MisbahaGroupsAPI;
     var me = api.me();
@@ -388,17 +417,46 @@
     var myCount = mine ? (counts[mine.id] || 0) : 0;
     var myDays = mine && daysMap[mine.id] ? Object.keys(daysMap[mine.id]).length : 0;
     var goalHit = g.goal > 0 && total >= g.goal;
+    if (session.gid !== g.id) { session = { gid: g.id, n: 0 }; }
 
-    // 1) بطاقة المجموعة: الاسم والإجمالي والهدف
+    // 1) اسم المجموعة وعدد الأعضاء
     var head = el('div', 'gr-head');
-    head.appendChild(el('h3', 'gr-title', g.name));
+    var titleRow = el('div', 'gr-titlerow');
+    titleRow.appendChild(el('h3', 'gr-title', g.name));
+    titleRow.appendChild(el('span', 'gr-pill', mem.length + ' ' + T('members')));
+    head.appendChild(titleRow);
     if (g.desc) head.appendChild(el('div', 'aw-src', g.desc));
-    var totalRow = el('div', 'gr-total-row');
-    var tnum = el('b', 'gr-total', String(total));
-    tnum.setAttribute('dir', 'ltr');
-    totalRow.appendChild(tnum);
-    totalRow.appendChild(el('span', null, T('total')));
-    head.appendChild(totalRow);
+    var strip = el('div', 'gr-avstrip');
+    mem.slice(0, 7).forEach(function (m) { strip.appendChild(avatar(m.name, m.deviceId === me.deviceId ? 'me' : '')); });
+    if (mem.length > 7) strip.appendChild(el('span', 'gr-av gr-av-more', '+' + (mem.length - 7)));
+    head.appendChild(strip);
+    bodyEl.appendChild(head);
+
+    // 2) قائمة الأعضاء بأسلوب واتساب
+    var list = el('div', 'gr-memlist');
+    mem.forEach(function (m) {
+      var c = counts[m.id] || 0;
+      var dcount = daysMap[m.id] ? Object.keys(daysMap[m.id]).length : 0;
+      var isMe = m.deviceId === me.deviceId;
+      var row = el('div', 'gr-mrow' + (isMe ? ' me' : ''));
+      row.appendChild(avatar(m.name, isMe ? 'me' : ''));
+      var mid = el('div', 'gr-mmid');
+      mid.appendChild(el('div', 'gr-mname', m.name + (isMe ? ' · ' + T('you') : '') + (m.status === 'owner' ? ' · ' + T('owner') : '')));
+      mid.appendChild(el('div', 'gr-msub', (c > 0 ? c + ' ' + T('today') : T('noCountYet')) + ' · ' + dcount + ' ' + T('daysShort')));
+      row.appendChild(mid);
+      var num = el('b', 'gr-mnum', String(c));
+      num.setAttribute('dir', 'ltr');
+      row.appendChild(num);
+      list.appendChild(row);
+    });
+    bodyEl.appendChild(list);
+
+    // 3) إجمالي المجموعة والهدف — العنصر الأبرز
+    var hero = el('div', 'gr-hero');
+    var hnum = el('div', 'gr-heronum', String(total));
+    hnum.setAttribute('dir', 'ltr');
+    hero.appendChild(hnum);
+    hero.appendChild(el('div', 'gr-herolab', T('totalToday')));
     if (g.goal > 0) {
       var bar = el('div', 'aw-bar gr-goal-bar');
       var fill = el('i');
@@ -408,47 +466,90 @@
       bar.setAttribute('aria-valuemin', '0');
       bar.setAttribute('aria-valuemax', String(g.goal));
       bar.setAttribute('aria-valuenow', String(Math.min(total, g.goal)));
-      head.appendChild(bar);
+      hero.appendChild(bar);
       var gm = el('div', 'aw-meta');
       gm.appendChild(el('span', 'aw-left', goalHit ? T('goalDone') : (T('left') + ' ' + Math.max(0, g.goal - total) + ' ' + T('of') + ' ' + g.goal)));
       var pc = el('span', null, Math.min(100, Math.round(total / g.goal * 100)) + '%');
       pc.setAttribute('dir', 'ltr');
       gm.appendChild(pc);
-      head.appendChild(gm);
+      hero.appendChild(gm);
     } else {
-      head.appendChild(el('div', 'aw-sub', T('noGoal')));
+      hero.appendChild(el('div', 'aw-sub', T('noGoal')));
     }
-    bodyEl.appendChild(head);
+    bodyEl.appendChild(hero);
+    if (goalHit) bodyEl.appendChild(el('div', 'gr-badge gr-goal-hit', '✦ ' + T('goalCongrats')));
 
-    // 2) مسبحة داخل المجموعة
+    // 4) المسبحة الدائرية التفاعلية
     var sab = el('div', 'gr-sab');
-    var sbtn = el('button', 'gr-tap');
-    sbtn.type = 'button';
-    sbtn.id = 'gr-tap';
-    sbtn.setAttribute('aria-label', T('sabbih'));
-    sbtn.appendChild(el('span', 'gr-tap-txt', T('istighfarBtn')));
-    sbtn.addEventListener('click', function () {
+    var ring = el('button', 'gr-ring');
+    ring.type = 'button';
+    ring.id = 'gr-tap';
+    ring.setAttribute('aria-label', T('tapHint'));
+    var NS = 'http://www.w3.org/2000/svg';
+    var N = 33, R = 112, C = 130;
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 260 260');
+    svg.setAttribute('class', 'gr-ring-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    var active = myCount % N;
+    for (var i = 0; i < N; i++) {
+      var ang = (i / N) * Math.PI * 2 - Math.PI / 2;
+      var c2 = document.createElementNS(NS, 'circle');
+      c2.setAttribute('cx', (C + R * Math.cos(ang)).toFixed(1));
+      c2.setAttribute('cy', (C + R * Math.sin(ang)).toFixed(1));
+      c2.setAttribute('r', i === 0 ? '9.5' : '6');
+      c2.setAttribute('class', 'gr-bead' + (i === 0 ? ' imam' : '') + (myCount > 0 && i === active ? ' on' : ''));
+      svg.appendChild(c2);
+    }
+    ring.appendChild(svg);
+    var mid2 = el('div', 'gr-ring-mid');
+    var rnum = el('b', 'gr-ring-num', String(myCount));
+    rnum.setAttribute('dir', 'ltr');
+    mid2.appendChild(rnum);
+    mid2.appendChild(el('span', 'gr-ring-lab', T('myToday')));
+    ring.appendChild(mid2);
+    ring.appendChild(el('span', 'gr-ripple'));
+    ring.addEventListener('click', function () {
       window.MisbahaGroupsAPI.addSelf(g.id, 1);
+      session.n += 1;
       render();
+      var again = document.getElementById('gr-tap');
+      if (again) { again.classList.add('tapped'); setTimeout(function () { again.classList.remove('tapped'); }, 340); }
     });
-    sab.appendChild(sbtn);
-    var myrow = el('div', 'gr-mine');
-    var mnum = el('b', null, String(myCount));
-    mnum.setAttribute('dir', 'ltr');
-    myrow.appendChild(mnum);
-    myrow.appendChild(el('span', null, T('myToday')));
-    sab.appendChild(myrow);
-    sab.appendChild(el('div', 'aw-note gr-mine-note', T('myDays') + ' ' + myDays));
+    sab.appendChild(ring);
+    var sess = el('div', 'gr-sess');
+    sess.appendChild(el('span', 'gr-sess-lab', T('sessionH')));
+    var sn = el('b', null, String(session.n));
+    sn.setAttribute('dir', 'ltr');
+    sess.appendChild(sn);
+    sess.appendChild(btn(T('resetSession'), 'gr-reset', function () {
+      if (!window.confirm(T('confirmReset'))) return;
+      session.n = 0; render();
+    }));
+    sab.appendChild(sess);
     sab.appendChild(el('div', 'aw-note gr-mine-note', T('noDouble')));
     bodyEl.appendChild(sab);
 
-    // 3) التشجيع
-    var cheer = el('div', 'gr-cheer');
-    cheer.appendChild(el('span', null, cheerLine(total, goalHit, myCount, myDays)));
-    bodyEl.appendChild(cheer);
-    if (goalHit) bodyEl.appendChild(el('div', 'gr-badge gr-goal-hit', '✦ ' + T('goalCongrats')));
+    // 5) مساهمة العضو الشخصية اليوم
+    var mineRow = el('div', 'gr-mine');
+    mineRow.appendChild(el('span', null, T('myDays') + ' ' + myDays));
+    bodyEl.appendChild(mineRow);
 
-    // 4) الترتيب
+    // 6) نشاط المجموعة اليوم (مجمّع، بلا ضغطة بضغطة)
+    bodyEl.appendChild(el('h3', 'aw-h', T('activityH')));
+    var feed = el('div', 'gr-feed');
+    var lines = activityLines(mem, counts, daysMap, me);
+    if (!lines.length) feed.appendChild(el('div', 'aw-sub', T('cheerStart')));
+    lines.forEach(function (l) {
+      var row = el('div', 'gr-frow' + (l.me ? ' me' : ''));
+      row.appendChild(avatar(l.n, l.me ? 'me' : ''));
+      row.appendChild(el('div', 'gr-ftext', l.text));
+      feed.appendChild(row);
+    });
+    bodyEl.appendChild(feed);
+    bodyEl.appendChild(el('div', 'gr-cheer', cheerLine(total, goalHit, myCount, myDays)));
+
+    // 7) ترتيب الأعضاء — عنصر ثانوي
     var ranked = mem.slice().sort(function (a, b) { return (counts[b.id] || 0) - (counts[a.id] || 0); });
     bodyEl.appendChild(el('h3', 'aw-h', T('board')));
     if (g.showRanking === false) {
@@ -456,16 +557,15 @@
     } else {
       ranked.forEach(function (m, i) {
         var r = el('div', 'aw-row gr-rank' + (m.deviceId === me.deviceId ? ' me' : ''));
-        var pos = el('span', 'gr-pos', String(i + 1));
-        r.appendChild(pos);
+        r.appendChild(el('span', 'gr-pos', String(i + 1)));
         var main = el('div', 'aw-row-main');
         main.appendChild(el('div', 'aw-row-title', m.name + (m.deviceId === me.deviceId ? ' · ' + T('you') : '')));
-        var dcount = daysMap[m.id] ? Object.keys(daysMap[m.id]).length : 0;
-        main.appendChild(el('div', 'aw-row-meta', T('daysShort') + ' ' + dcount));
+        var dcount2 = daysMap[m.id] ? Object.keys(daysMap[m.id]).length : 0;
+        main.appendChild(el('div', 'aw-row-meta', T('daysShort') + ' ' + dcount2));
         r.appendChild(main);
-        var n = el('b', 'gr-count', String(counts[m.id] || 0));
-        n.setAttribute('dir', 'ltr');
-        r.appendChild(n);
+        var n2 = el('b', 'gr-count', String(counts[m.id] || 0));
+        n2.setAttribute('dir', 'ltr');
+        r.appendChild(n2);
         if (isOwner(g) && m.status !== 'owner') {
           r.appendChild(btn('✕', 'danger', function () {
             if (!window.confirm(T('confirmRemove'))) return;
@@ -477,24 +577,24 @@
       bodyEl.appendChild(el('div', 'aw-note', T('rankNote')));
     }
 
-    // 5) رابط الدعوة
+    // 8) رابط الدعوة
     bodyEl.appendChild(el('h3', 'aw-h', T('invite')));
     var link = location.origin + location.pathname + '?join=' + g.invite;
-    var row = el('div', 'aw-row');
+    var row2 = el('div', 'aw-row');
     var inp = el('input', 'aw-input gr-link');
     inp.type = 'text'; inp.value = link; inp.readOnly = true;
     inp.setAttribute('dir', 'ltr');
-    row.appendChild(inp);
-    row.appendChild(btn(T('copy'), '', function () {
+    row2.appendChild(inp);
+    row2.appendChild(btn(T('copy'), '', function () {
       try {
         if (navigator.clipboard) navigator.clipboard.writeText(link);
         else { inp.select(); document.execCommand('copy'); }
       } catch (e) {}
       notice = T('copied'); render();
     }));
-    bodyEl.appendChild(row);
+    bodyEl.appendChild(row2);
 
-    // 6) إعدادات المنشئ
+    // 9) إعدادات المنشئ
     if (isOwner(g)) {
       bodyEl.appendChild(el('h3', 'aw-h', T('settingsH')));
       var sf = el('div', 'aw-form');

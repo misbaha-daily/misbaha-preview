@@ -69,3 +69,92 @@
 .misbaha.light .groups-page .gr-sab { background: linear-gradient(180deg, rgba(169,131,44,.14), rgba(169,131,44,.05)); }
 .groups-page .gr-mine-note b { margin-inline-start: 4px; }
 .groups-page .aw-row-meta span[dir="ltr"] { margin-inline-start: 3px; }
+
+/* ===== v53: هوية المجموعة + قائمة الأعضاء + المسبحة الدائرية + النشاط ===== */
+.groups-page .gr-head { padding: 14px 14px 12px; }
+.groups-page .gr-titlerow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.groups-page .gr-pill {
+  flex: none; font-size: 11.5px; font-weight: 700; color: var(--gold-hi);
+  padding: 3px 9px; border-radius: 999px;
+  background: rgba(201,162,75,.12); border: 1px solid rgba(201,162,75,.28);
+}
+.groups-page .gr-avstrip { display: flex; align-items: center; gap: 6px; margin-top: 11px; flex-wrap: nowrap; overflow: hidden; }
+.groups-page .gr-av {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 800; color: var(--gold-hi);
+  background: rgba(201,162,75,.13); border: 1px solid rgba(201,162,75,.3);
+}
+.groups-page .gr-av.me { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: #221a08; border-color: transparent; }
+.groups-page .gr-av-more { color: var(--cream-dim); background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); }
+
+.groups-page .gr-memlist {
+  margin: 0 0 12px; border-radius: 16px; overflow: hidden;
+  background: rgba(255,255,255,.03); border: 1px solid rgba(201,162,75,.16);
+}
+.groups-page .gr-mrow { display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
+.groups-page .gr-mrow + .gr-mrow { border-top: 1px solid rgba(255,255,255,.05); }
+.groups-page .gr-mrow.me { background: rgba(201,162,75,.07); }
+.groups-page .gr-mmid { flex: 1; min-width: 0; }
+.groups-page .gr-mname { font-size: 14px; font-weight: 700; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.groups-page .gr-msub { font-size: 11.5px; color: var(--cream-dim); margin-top: 2px; }
+.groups-page .gr-mnum { flex: none; font-size: 17px; font-weight: 800; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+
+.groups-page .gr-hero {
+  margin: 0 0 12px; padding: 16px 14px 14px; border-radius: 18px; text-align: center;
+  background: linear-gradient(180deg, rgba(201,162,75,.16), rgba(201,162,75,.05));
+  border: 1px solid rgba(201,162,75,.28);
+}
+.groups-page .gr-heronum { font-size: 46px; line-height: 1; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+.groups-page .gr-herolab { margin-top: 6px; font-size: 12.5px; color: var(--cream-dim); }
+.groups-page .gr-hero .gr-goal-bar { margin-top: 14px; height: 9px; }
+
+.groups-page .gr-sab { padding: 12px 10px 10px; }
+.groups-page .gr-ring {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  width: min(76vw, 292px); aspect-ratio: 1 / 1; margin: 0 auto;
+  padding: 0; border-radius: 50%; cursor: pointer;
+  background: radial-gradient(circle at 50% 42%, rgba(201,162,75,.16), rgba(201,162,75,.04) 62%, transparent 72%);
+  border: 1px solid rgba(201,162,75,.22);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform .08s ease;
+}
+.groups-page .gr-ring:active { transform: scale(.985); }
+.groups-page .gr-ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.groups-page .gr-bead { fill: rgba(201,162,75,.26); transition: fill .2s ease, r .2s ease; }
+.groups-page .gr-bead.imam { fill: var(--gold); }
+.groups-page .gr-bead.on { fill: var(--gold-hi); }
+.groups-page .gr-ring-mid { position: relative; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.groups-page .gr-ring-num { font-size: 48px; line-height: 1; font-weight: 800; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.groups-page .gr-ring-lab { margin-top: 6px; font-size: 12px; color: var(--cream-dim); }
+.groups-page .gr-ripple {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  border: 2px solid var(--gold-hi); opacity: 0;
+}
+.groups-page .gr-ring.tapped .gr-ripple { animation: grRipple .34s ease-out; }
+.groups-page .gr-ring.tapped .gr-ring-num { animation: grPop .3s ease-out; }
+@keyframes grRipple { 0% { opacity: .55; transform: scale(.94); } 100% { opacity: 0; transform: scale(1.06); } }
+@keyframes grPop { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .groups-page .gr-ring.tapped .gr-ripple, .groups-page .gr-ring.tapped .gr-ring-num { animation: none; }
+  .groups-page .gr-bead { transition: none; }
+}
+.groups-page .gr-sess { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--cream-dim); }
+.groups-page .gr-sess b { color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.groups-page .gr-reset { padding: 4px 12px !important; font-size: 11.5px !important; }
+.groups-page .gr-mine { justify-content: center; margin: 2px 0 10px; font-size: 12px; color: var(--cream-dim); }
+
+.groups-page .gr-feed {
+  margin: 0 0 10px; border-radius: 14px; overflow: hidden;
+  background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06);
+}
+.groups-page .gr-frow { display: flex; align-items: center; gap: 9px; padding: 8px 11px; }
+.groups-page .gr-frow + .gr-frow { border-top: 1px solid rgba(255,255,255,.05); }
+.groups-page .gr-frow .gr-av { width: 26px; height: 26px; font-size: 12px; }
+.groups-page .gr-ftext { font-size: 12.5px; color: var(--cream); line-height: 1.45; }
+.groups-page .gr-frow.me .gr-ftext { color: var(--gold-hi); }
+
+.misbaha.light .groups-page .gr-pill { background: rgba(169,131,44,.14); color: #6b4e14; }
+.misbaha.light .groups-page .gr-heronum { color: #1a1712; }
+.misbaha.light .groups-page .gr-memlist { background: rgba(0,0,0,.03); }
+.misbaha.light .groups-page .gr-mname { color: #1a1712; }
