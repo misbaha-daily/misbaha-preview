@@ -264,7 +264,7 @@
     var g = myGroup();
     if (!g || !g.sid) return;
     var before = memberSig();
-    R.snapshot(g.sid).then(function () {
+    R.flush().then(function () { return R.snapshot(g.sid); }).then(function () {
       if (!page || !rootEl.classList.contains('groups-open')) return;
       if (memberSig() !== before) render(); else paintNumbers();
     }).catch(function () {});
@@ -814,6 +814,8 @@
       inner.appendChild(btn(T('close2'), 'danger', function () {
         if (!window.confirm(T('confirmClose'))) return;
         api.closeGroup(g.id); render();
+        var Rc2 = window.MisbahaRemote;
+        if (Rc2 && g.sid) Rc2.close(g.sid).then(refreshFromRemote).catch(function () {});
       }));
     }
     if (g.closed) inner.appendChild(el('div', 'aw-sub', T('closedNote')));
