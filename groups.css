@@ -158,3 +158,49 @@
 .misbaha.light .groups-page .gr-heronum { color: #1a1712; }
 .misbaha.light .groups-page .gr-memlist { background: rgba(0,0,0,.03); }
 .misbaha.light .groups-page .gr-mname { color: #1a1712; }
+
+/* ===== v54: كل شيء في شاشة واحدة بلا تمرير ===== */
+.groups-page .gr-head-tight { padding: 10px 12px 9px; margin-bottom: 8px; }
+.groups-page .gr-head-tight .gr-title { font-size: 17px; }
+.groups-page .gr-chips { display: flex; gap: 7px; margin-top: 9px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.groups-page .gr-chips::-webkit-scrollbar { display: none; }
+.groups-page .gr-chip {
+  flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px;
+  border-radius: 999px; background: rgba(255,255,255,.04); border: 1px solid rgba(201,162,75,.18);
+}
+.groups-page .gr-chip.me { background: rgba(201,162,75,.12); border-color: rgba(201,162,75,.34); }
+.groups-page .gr-chip .gr-av { width: 24px; height: 24px; font-size: 11px; }
+.groups-page .gr-chip-mid { display: flex; align-items: baseline; gap: 5px; }
+.groups-page .gr-chip-name { font-size: 11.5px; color: var(--cream); white-space: nowrap; max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+.groups-page .gr-chip-n { font-size: 11.5px; font-weight: 800; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+
+.groups-page .gr-hero-tight { margin: 0 0 6px; padding: 10px 12px 9px; border-radius: 14px; text-align: start; }
+.groups-page .gr-hero-row { display: flex; align-items: center; gap: 10px; }
+.groups-page .gr-hero-tight .gr-heronum { font-size: 32px; line-height: 1; }
+.groups-page .gr-hero-lab { flex: 1; min-width: 0; }
+.groups-page .gr-hero-tight .gr-herolab { margin-top: 0; font-size: 11.5px; }
+.groups-page .gr-goal-meta { margin-top: 3px; font-size: 11px; }
+.groups-page .gr-hero-tight .gr-goal-bar { margin-top: 8px; height: 6px; }
+.groups-page .gr-badge { margin: 0 0 6px; padding: 6px 10px; font-size: 12px; }
+
+.groups-page .gr-sab-tight { flex: 1; display: flex; align-items: center; justify-content: center; padding: 4px 0 0; min-height: 0; }
+.groups-page .gr-sab-tight .gr-ring { width: min(62vw, 232px); }
+.groups-page .gr-sab-tight .gr-ring-num { font-size: 42px; }
+.groups-page .gr-sab-tight .gr-ring-lab { font-size: 11px; }
+
+.groups-page .gr-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 2px 0; font-size: 11.5px; color: var(--cream-dim); }
+.groups-page .gr-strip b { color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.groups-page .gr-sess { display: inline-flex; align-items: center; gap: 6px; }
+.groups-page .gr-reset { padding: 3px 10px !important; font-size: 11px !important; }
+.groups-page .gr-foot { text-align: center; font-size: 10px; color: var(--cream-dim); opacity: .62; margin-top: 3px; }
+
+.groups-page .gr-more { margin-top: 8px; }
+.groups-page .gr-more-sum {
+  list-style: none; cursor: pointer; text-align: center; padding: 8px 10px;
+  font-size: 12px; font-weight: 700; color: var(--gold);
+  border: 1px dashed rgba(201,162,75,.3); border-radius: 12px;
+  background: rgba(201,162,75,.05);
+}
+.groups-page .gr-more-sum::-webkit-details-marker { display: none; }
+.groups-page .gr-more[open] .gr-more-sum { margin-bottom: 10px; }
+.groups-page .gr-more-body { padding-bottom: 6px; }
