@@ -17,7 +17,7 @@ jobs:
       - name: Dump the database
         run: |
           set -e
-          pg_dump -h "$DBHOST" -p 5432 -U "$DBUSER" -d postgres --no-owner --no-privileges -f backup.sql
+          pg_dump -h "$DBHOST" -p 5432 -U "$DBUSER" -d postgres --schema=public --no-owner --no-privileges -f backup.sql
           echo "dump bytes: $(wc -c < backup.sql)"
 
       - name: Encrypt the dump, then destroy the plaintext
@@ -44,7 +44,8 @@ jobs:
           sleep 3
           gpg --batch --yes --decrypt --passphrase "${{ secrets.BACKUP_PASSPHRASE }}" --output /tmp/restore.sql backup.sql.gpg
           sudo chmod 644 /tmp/restore.sql
-          sudo -u postgres psql -h /tmp -p 55432 -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/restore.sql > /tmp/restore.log 2>&1 || { tail -20 /tmp/restore.log; exit 1; }
+          sudo -u postgres psql -h /tmp -p 55432 -U postgres -d postgres -c "create extension if not exists pgcrypto" > /dev/null
+          sudo -u postgres env PGOPTIONS="-c check_function_bodies=off" psql -h /tmp -p 55432 -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/restore.sql > /tmp/restore.log 2>&1 || { tail -20 /tmp/restore.log; exit 1; }
           after=$(sudo -u postgres psql -h /tmp -p 55432 -U postgres -d postgres -tAc "select (select count(*) from groups)||','||(select count(*) from group_members)||','||(select count(*) from daily_contributions)")
           echo "restored counts: $after"
           shred -u /tmp/restore.sql || rm -f /tmp/restore.sql
