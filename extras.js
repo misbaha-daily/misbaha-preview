@@ -280,11 +280,16 @@
     if (!t) return;
     var tx = t.querySelector('.mbx-toast-txt');
     if (tx) tx.textContent = (txt || '').replace(/\s+/g, ' ').replace(/\s*✦\s*$/, '').trim();
+    var cc = document.getElementById('counter');
     t.classList.remove('on');
     void t.offsetWidth;
     t.classList.add('on');
+    if (cc) cc.classList.add('toasting');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove('on'); }, 3000);
+    toastTimer = setTimeout(function () {
+      t.classList.remove('on');
+      if (cc) cc.classList.remove('toasting');
+    }, 3000);
   }
 
   function boot() {
