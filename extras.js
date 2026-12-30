@@ -218,7 +218,7 @@
     var d = Math.max(8, Math.round(w * 0.064));
     var beads = wrap.children;
     for (var i = 0; i < beads.length; i++) {
-      var a = 180 + i * (360 / BEADS);
+      var a = 180 - i * (360 / BEADS);
       beads[i].style.width = d + 'px';
       beads[i].style.height = d + 'px';
       beads[i].style.marginLeft = (-d / 2) + 'px';
@@ -264,10 +264,10 @@
     var t = el('div', 'mbx-toast'); t.id = 'mbx-toast';
     t.innerHTML = '<div class="mbx-env"><svg viewBox="0 0 34 24" aria-hidden="true">' +
       '<rect class="mbx-body" x="1.6" y="3.6" width="30.8" height="18.8" rx="3"></rect>' +
-      '<rect class="mbx-letter" x="9" y="6" width="16" height="11" rx="1.6"></rect>' +
       '<path class="mbx-flap" d="M2.4 5.2 17 15.4 31.6 5.2"></path></svg></div>' +
       '<div class="mbx-toast-txt"></div>';
-    document.body.appendChild(t);
+    var cc = document.getElementById('counter');
+    (cc || document.body).appendChild(t);
     var b = document.getElementById('blessing');
     if (b) {
       new MutationObserver(function () {
