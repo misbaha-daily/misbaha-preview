@@ -1,10 +1,13 @@
 name: restore-drill
 on:
+  schedule:
+    # Monthly, 1st of the month, 05:00 UTC (about 10:00 PM Edmonton the night before)
+    - cron: '0 5 1 * *'
   workflow_dispatch:
     inputs:
       run_id:
-        description: 'Backup run id whose artifact will be restored'
-        required: true
+        description: 'Backup run id to restore (leave empty to use the newest successful backup)'
+        required: false
 jobs:
   drill:
     runs-on: ubuntu-latest
@@ -12,11 +15,31 @@ jobs:
       - name: Install PostgreSQL and GnuPG
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql postgresql-contrib postgresql-client gnupg
 
+      - name: Resolve which backup run to restore
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_RUN: ${{ inputs.run_id }}
+        run: |
+          set -e
+          RID="$INPUT_RUN"
+          if [ -z "$RID" ]; then
+            RID=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/backup.yml/runs?status=success&per_page=1" \
+              | python3 -c "import sys,json;d=json.load(sys.stdin);r=d.get('workflow_runs') or [];print(r[0]['id'] if r else '')")
+          fi
+          if [ -z "$RID" ]; then echo "No successful backup run found"; exit 1; fi
+          echo "restoring from backup run: $RID"
+          echo "run_id=$RID" >> "$GITHUB_OUTPUT"
+          echo "### Restore drill" >> "$GITHUB_STEP_SUMMARY"
+          echo "- source backup run: \`$RID\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- triggered by: \`$GITHUB_EVENT_NAME\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Download the encrypted artifact from that backup run
         uses: actions/download-artifact@v4
         with:
           name: misbaha-groups-dump-encrypted
-          run-id: ${{ inputs.run_id }}
+          run-id: ${{ steps.pick.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ./art
 
@@ -32,6 +55,7 @@ jobs:
             echo "SECRET MATERIAL FOUND IN DUMP"; exit 1
           fi
           echo "no api keys, no connection strings, no raw device keys"
+          echo "- secret scan: clean (no keys, no connection strings, no raw device keys)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Restore into a throwaway PostgreSQL and inspect
         run: |
@@ -46,13 +70,44 @@ jobs:
           sudo -u postgres psql -h /tmp -p 55432 -U postgres -d postgres -c "create extension if not exists pgcrypto" >/dev/null
           sudo -u postgres env PGOPTIONS="-c check_function_bodies=off" psql -h /tmp -p 55432 -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/dump2.sql > /tmp/restore.log 2>&1 || { tail -20 /tmp/restore.log; exit 1; }
           Q() { sudo -u postgres psql -h /tmp -p 55432 -U postgres -d postgres -tAc "$1"; }
-          echo "tables: $(Q "select count(*) from information_schema.tables where table_schema='public'")"
-          echo "foreign keys: $(Q "select count(*) from pg_constraint c join pg_class t on t.oid=c.conrelid join pg_namespace n on n.oid=t.relnamespace where c.contype='f' and n.nspname='public'")"
-          echo "functions: $(Q "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'")"
-          for t in groups group_members daily_contributions; do echo "rows $t: $(Q "select count(*) from $t")"; done
-          echo "orphan members: $(Q "select count(*) from group_members m left join groups g on g.id=m.group_id where g.id is null")"
-          echo "orphan contributions: $(Q "select count(*) from daily_contributions d left join group_members m on m.id=d.member_id where m.id is null")"
-          echo "sample: $(Q "select name from groups order by created_at limit 1")"
+          TABLES=$(Q "select count(*) from information_schema.tables where table_schema='public'")
+          FKS=$(Q "select count(*) from pg_constraint c join pg_class t on t.oid=c.conrelid join pg_namespace n on n.oid=t.relnamespace where c.contype='f' and n.nspname='public'")
+          FUNCS=$(Q "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'")
+          G=$(Q "select count(*) from groups"); M=$(Q "select count(*) from group_members"); D=$(Q "select count(*) from daily_contributions")
+          OM=$(Q "select count(*) from group_members m left join groups g on g.id=m.group_id where g.id is null")
+          OD=$(Q "select count(*) from daily_contributions d left join group_members m on m.id=d.member_id where m.id is null")
+          SAMPLE=$(Q "select name from groups order by created_at limit 1")
+          echo "tables: $TABLES"
+          echo "foreign keys: $FKS"
+          echo "functions: $FUNCS"
+          echo "rows groups: $G"
+          echo "rows group_members: $M"
+          echo "rows daily_contributions: $D"
+          echo "orphan members: $OM"
+          echo "orphan contributions: $OD"
+          echo "sample: $SAMPLE"
+          {
+            echo "| check | value |"
+            echo "|---|---|"
+            echo "| tables | $TABLES |"
+            echo "| foreign keys | $FKS |"
+            echo "| functions | $FUNCS |"
+            echo "| rows groups | $G |"
+            echo "| rows group_members | $M |"
+            echo "| rows daily_contributions | $D |"
+            echo "| orphan members | $OM |"
+            echo "| orphan contributions | $OD |"
+            echo "| sample group | $SAMPLE |"
+          } >> "$GITHUB_STEP_SUMMARY"
           shred -u /tmp/dump.sql /tmp/dump2.sql || true
           sudo -u postgres "$PGBIN/pg_ctl" -D /tmp/pgtest stop >/dev/null || true
+          FAIL=0
+          [ "$TABLES" -ge 3 ] || FAIL=1
+          [ "$OM" -eq 0 ] || FAIL=1
+          [ "$OD" -eq 0 ] || FAIL=1
+          if [ "$FAIL" -ne 0 ]; then
+            echo "### RESULT: FAILED (structure or referential checks)" >> "$GITHUB_STEP_SUMMARY"
+            echo "RESTORE DRILL FAILED"; exit 1
+          fi
+          echo "### RESULT: PASSED" >> "$GITHUB_STEP_SUMMARY"
           echo "RESTORE DRILL COMPLETE"
