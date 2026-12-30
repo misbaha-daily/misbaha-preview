@@ -112,23 +112,26 @@
 /* ===== إشعار من ظرف، يختفي بعد ٣ ثوانٍ ===== */
 .counter .blessing { opacity: 0 !important; pointer-events: none; }
 .mbx-toast {
-  position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); z-index: 60;
-  pointer-events: none;
-  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 13px;
-  padding: 0 12px;
-  opacity: 0; transform: translateY(12px) scale(.97);
-  transition: opacity .3s ease, transform .42s cubic-bezier(.2, .8, .25, 1);
+  position: absolute; left: 50%; top: 50%; z-index: 6; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  width: max-content; max-width: 96%;
+  transform: translate(-50%, -50%);
 }
-.mbx-toast.on { opacity: 1; transform: translateY(0) scale(1); }
-.mbx-env { width: 32px; height: 23px; flex: 0 0 auto; }
+.mbx-env {
+  width: 38px; height: 27px; flex: 0 0 auto;
+  opacity: 0; transform: translateY(28px) scale(.45);
+  transition: opacity .26s ease, transform .52s cubic-bezier(.2, .8, .25, 1);
+}
+.mbx-toast.on .mbx-env { opacity: 1; transform: translateY(-14px) scale(1); }
+.mbx-toast-txt {
+  opacity: 0; transform: translateY(12px) scale(.95);
+  transition: opacity .3s ease .14s, transform .42s cubic-bezier(.2, .8, .25, 1) .14s;
+}
+.mbx-toast.on .mbx-toast-txt { opacity: 1; transform: none; }
+.mbx-env { flex: 0 0 auto; }
 .mbx-env svg { width: 100%; height: 100%; overflow: visible; }
 .mbx-body { fill: rgba(8, 24, 32, .95); stroke: #c9a24b; stroke-width: 1.3; }
-.mbx-letter {
-  fill: #c9a24b; stroke: none; opacity: 0; transform: translateY(4px);
-  transition: transform .45s cubic-bezier(.2, .8, .25, 1) .04s, opacity .3s ease .04s;
-}
-.mbx-toast.on .mbx-letter { opacity: .92; transform: translateY(-1.5px); }
-.mbx-flap {
+.mbx-toast.on .mbx-flap {
   fill: none; stroke: #f0d78c; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round;
 }
 .mbx-toast-txt {
@@ -142,4 +145,12 @@
 .misbaha.light .mbx-toast-txt {
   color: #6b5416; background: rgba(255, 252, 244, .97);
   border-color: rgba(169, 131, 44, .5); box-shadow: 0 10px 24px rgba(124, 98, 31, .22);
+}
+.mbx-toast::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 230px; height: 230px;
+  transform: translate(-50%, -50%); border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, rgba(8, 24, 32, .92) 0%, rgba(8, 24, 32, .78) 46%, rgba(8, 24, 32, 0) 72%);
+}
+.misbaha.light .mbx-toast::before {
+  background: radial-gradient(circle, rgba(255, 251, 240, .96) 0%, rgba(255, 251, 240, .82) 46%, rgba(255, 251, 240, 0) 72%);
 }
