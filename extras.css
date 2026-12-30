@@ -113,6 +113,7 @@
 .counter .blessing { opacity: 0 !important; pointer-events: none; }
 .mbx-toast {
   position: absolute; left: 50%; top: 50%; z-index: 6; pointer-events: none;
+  opacity: 0; transition: opacity .3s ease;
   display: flex; flex-direction: column; align-items: center; gap: 7px;
   width: max-content; max-width: 96%;
   transform: translate(-50%, -50%);
@@ -122,6 +123,7 @@
   opacity: 0; transform: translateY(28px) scale(.45);
   transition: opacity .26s ease, transform .52s cubic-bezier(.2, .8, .25, 1);
 }
+.mbx-toast.on { opacity: 1; }
 .mbx-toast.on .mbx-env { opacity: 1; transform: translateY(-14px) scale(1); }
 .mbx-toast-txt {
   opacity: 0; transform: translateY(12px) scale(.95);
