@@ -44,16 +44,21 @@
       var m = el('div', 'mbx-meta'); m.id = 'mbx-meta';
       wrap.parentNode.insertBefore(m, wrap.nextSibling);
     }
+    if (wrap && !$('mbx-caption')) {
+      var cap = el('div', 'mbx-caption'); cap.id = 'mbx-caption';
+      var mm = $('mbx-meta');
+      wrap.parentNode.insertBefore(cap, mm || wrap.nextElementSibling);
+    }
   }
 
   function refresh() {
     updateBeads();
     var n = count(), tg = target();
-    var hint = document.querySelector('.counter .hint');
-    if (hint) {
+    var cap = $('mbx-caption');
+    if (cap) {
       var en = (document.documentElement.lang || 'ar').indexOf('en') === 0;
-      var want = en ? 'tap anywhere' : 'اضغط في أي مكان';
-      if (hint.textContent !== want) hint.textContent = want;
+      var want = en ? 'Count any zikr · tap anywhere' : 'عدّ أي ذكر · اضغط في أي مكان';
+      if (cap.textContent !== want) cap.textContent = want;
     }
     var tgEl = $('mbx-target'), meta = $('mbx-meta');
     if (tgEl) {
@@ -193,7 +198,7 @@
     if (!counter || document.getElementById('mbx-beads')) return;
     var wrap = el('div', 'mbx-beads'); wrap.id = 'mbx-beads';
     for (var i = 0; i < BEADS; i++) {
-      var b = el('span', 'mbx-bead'); b.setAttribute('data-i', String(i));
+      var b = el('span', 'mbx-bead' + (i === 11 || i === 22 ? ' div' : '')); b.setAttribute('data-i', String(i));
       wrap.appendChild(b);
     }
     counter.appendChild(wrap);
@@ -213,7 +218,7 @@
     var d = Math.max(8, Math.round(w * 0.064));
     var beads = wrap.children;
     for (var i = 0; i < beads.length; i++) {
-      var a = -90 + i * (360 / BEADS);
+      var a = 180 + i * (360 / BEADS);
       beads[i].style.width = d + 'px';
       beads[i].style.height = d + 'px';
       beads[i].style.marginLeft = (-d / 2) + 'px';
@@ -231,7 +236,8 @@
     var beads = wrap.children;
     for (var i = 0; i < beads.length; i++) {
       var on = i < filled;
-      if (on !== (beads[i].className.indexOf(' on') > -1)) beads[i].className = 'mbx-bead' + (on ? ' on' : '');
+      var cls = 'mbx-bead' + ((i === 11 || i === 22) ? ' div' : '') + (on ? ' on' : '');
+      if (beads[i].className !== cls) beads[i].className = cls;
     }
   }
   function tapAnywhere() {
@@ -250,9 +256,40 @@
     }, true);
   }
 
+
+  // ---------- ٦: إشعار لطيف يطلع من ظرف (٣ ثوانٍ ثم يختفي) ----------
+  var toastTimer = null;
+  function buildToast() {
+    if (document.getElementById('mbx-toast')) return;
+    var t = el('div', 'mbx-toast'); t.id = 'mbx-toast';
+    t.innerHTML = '<div class="mbx-env"><svg viewBox="0 0 34 24" aria-hidden="true">' +
+      '<rect x="1.6" y="3.6" width="30.8" height="18.8" rx="3"></rect>' +
+      '<path class="mbx-flap" d="M2.4 5.2 17 16.2 31.6 5.2"></path></svg></div>' +
+      '<div class="mbx-toast-txt"></div>';
+    document.body.appendChild(t);
+    var b = document.getElementById('blessing');
+    if (b) {
+      new MutationObserver(function () {
+        if (b.classList.contains('show')) showToast(b.textContent);
+      }).observe(b, { attributes: true, attributeFilter: ['class'] });
+    }
+  }
+  function showToast(txt) {
+    var t = document.getElementById('mbx-toast');
+    if (!t) return;
+    var tx = t.querySelector('.mbx-toast-txt');
+    if (tx) tx.textContent = (txt || '').replace(/\s+/g, ' ').replace(/\s*✦\s*$/, '').trim();
+    t.classList.remove('on');
+    void t.offsetWidth;
+    t.classList.add('on');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); }, 3000);
+  }
+
   function boot() {
     buildCounterBits();
     buildBeads();
+    buildToast();
     tapAnywhere();
     buildAuto();
     watchStats();
