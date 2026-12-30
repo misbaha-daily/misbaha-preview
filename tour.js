@@ -9,7 +9,7 @@
 
   var STEPS = [
     {
-      title: function () { return en() ? 'Count with a tap' : 'سَبِّح بالمسة'; },
+      title: function () { return en() ? 'Start your istighfar' : 'ابدأ استغفارك'; },
       text: function () { return en() ? 'Tap the circle and every tap counts. Pick your dhikr and goal, and continue where you stopped.' : 'اضغط الدائرة وكل ضغطة تُحسب. تختار ذكرك وهدفك، وتكمل من حيث توقّفت.'; },
       stage: function () {
         return '<div class="mbt-ring"><svg viewBox="0 0 104 104"><circle class="trk" cx="52" cy="52" r="46"></circle><circle class="arc" cx="52" cy="52" r="46"></circle></svg><b data-count>0</b></div>';
