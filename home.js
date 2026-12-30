@@ -183,6 +183,10 @@
       if (window.MisbahaLocalReminders && window.MisbahaLocalReminders.openFriday) window.MisbahaLocalReminders.openFriday();
       else click('btn-friday-reminders');
     }));
+    menuBody.appendChild(menuRow('info',
+      document.documentElement.lang === 'en' ? 'How the site works' : 'كيف يعمل الموقع',
+      document.documentElement.lang === 'en' ? 'A quick 4-step guide' : 'شرح سريع في 4 خطوات',
+      function () { closeMenu(); if (window.MisbahaTour) window.MisbahaTour.start(true); }));
     menuBody.appendChild(menuRow('share', T('share'), T('shareS'), function () { closeMenu(); click('btn-share'); }));
     menuBody.appendChild(menuRow('info', T('about'), T('aboutS'), function () { closeMenu(); click('btn-info'); }));
   }
