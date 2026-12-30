@@ -6,9 +6,9 @@
   var T = function (ar, en) { return AR() ? ar : en; };
   var DATA = [
   {
-    "q_ar": "كم مرة كان النبي ﷺ يستغفر في اليوم؟",
+    "q_ar": "كم مرة كان النبي صلى الله عليه وسلم يستغفر في اليوم؟",
     "q_en": "How often did the Prophet (peace be upon him) seek forgiveness in a day?",
-    "a_ar": "ورد أنه ﷺ يستغفر الله مئة مرة في اليوم، وورد أيضًا أكثر من سبعين مرة. ولهذا جعلنا الهدف الافتراضي في العدّاد ١٠٠.",
+    "a_ar": "ورد أنه صلى الله عليه وسلم يستغفر الله مئة مرة في اليوم، وورد أيضًا أكثر من سبعين مرة. ولهذا جعلنا الهدف الافتراضي في العدّاد ١٠٠.",
     "a_en": "It is reported that he (peace be upon him) sought Allah’s forgiveness a hundred times a day, and also more than seventy times. That is why the counter’s default goal is 100.",
     "ev": [
       {
@@ -30,7 +30,7 @@
   {
     "q_ar": "هل يُشترط عدد معيّن للاستغفار؟",
     "q_en": "Is a specific number required?",
-    "a_ar": "لم نجد في هذين النصّين عددًا إلزاميًا؛ جاء بيانًا لفعله ﷺ. والهدف في العدّاد اختيارُك أنت، لا شرط.",
+    "a_ar": "لم نجد في هذين النصّين عددًا إلزاميًا؛ جاء بيانًا لفعله صلى الله عليه وسلم. والهدف في العدّاد اختيارُك أنت، لا شرط.",
     "a_en": "These two texts give no obligatory number; they describe what he (peace be upon him) did. The counter’s goal is your own choice, not a condition.",
     "ev": [
       {
