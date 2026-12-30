@@ -66,7 +66,7 @@
   function buildAuto() {
     var controls = document.querySelector('.controls');
     if (!controls || $('mbx-auto')) return;
-    var wrap = el('div', 'btn-label');
+    var wrap = el('div', 'btn-label'); wrap.id = 'mbx-auto-wrap';
     var b = el('button', 'icon-btn mbx-auto-btn'); b.id = 'mbx-auto'; b.type = 'button';
     b.setAttribute('aria-label', T('عدّ تلقائي', 'Auto count'));
     b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="4.2"/></svg>';
@@ -190,8 +190,13 @@
     });
     var tg = $('targets');
     if (tg) tg.addEventListener('click', function () { setTimeout(refresh, 40); });
-    new MutationObserver(function () { refresh(); if (document.querySelector('#stats-page[aria-hidden="false"]')) refreshStats(); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] });
+    new MutationObserver(function () {
+      refresh();
+      stopAuto();
+      ['mbx-auto-wrap', 'mbx-back', 'mbx-sheet'].forEach(function (id) { var e = $(id); if (e) e.parentNode.removeChild(e); });
+      buildAuto();
+      if (document.querySelector('#stats-page[aria-hidden="false"]')) refreshStats();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] });
     setInterval(function () { if (document.querySelector('#stats-page[aria-hidden="false"]')) refreshStats(); }, 4000);
     setInterval(refresh, 15000);
   }
