@@ -1,0 +1,58 @@
+name: restore-drill
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Backup run id whose artifact will be restored'
+        required: true
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PostgreSQL and GnuPG
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql postgresql-contrib postgresql-client gnupg
+
+      - name: Download the encrypted artifact from that backup run
+        uses: actions/download-artifact@v4
+        with:
+          name: misbaha-groups-dump-encrypted
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./art
+
+      - name: Decrypt and scan the dump for secrets
+        run: |
+          set -e
+          ls -l art
+          gpg --batch --yes --decrypt --passphrase "${{ secrets.BACKUP_PASSPHRASE }}" \
+              --output /tmp/dump.sql art/backup.sql.gpg
+          echo "decrypted bytes: $(wc -c < /tmp/dump.sql)"
+          echo "--- secret scan ---"
+          if grep -nE 'sb_publishable_|sb_secret_|SUPABASE_DB_PASSWORD|BACKUP_PASSPHRASE|postgres(ql)?://|dk_[A-Za-z0-9]{8}' /tmp/dump.sql; then
+            echo "SECRET MATERIAL FOUND IN DUMP"; exit 1
+          fi
+          echo "no api keys, no connection strings, no raw device keys"
+
+      - name: Restore into a throwaway PostgreSQL and inspect
+        run: |
+          set -e
+          PGBIN=$(ls -d /usr/lib/postgresql/*/bin | head -1)
+          sudo rm -rf /tmp/pgtest
+          sudo -u postgres "$PGBIN/initdb" -D /tmp/pgtest >/dev/null
+          sudo -u postgres "$PGBIN/pg_ctl" -D /tmp/pgtest -o "-p 55432 -k /tmp -c listen_addresses=''" -l /tmp/pg.log start
+          sleep 3
+          grep -v '^CREATE SCHEMA public;' /tmp/dump.sql > /tmp/dump2.sql
+          sudo chmod 644 /tmp/dump2.sql
+          sudo -u postgres psql -h /tmp -p 55432 -U postgres -d postgres -c "create extension if not exists pgcrypto" >/dev/null
+          sudo -u postgres env PGOPTIONS="-c check_function_bodies=off" psql -h /tmp -p 55432 -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/dump2.sql > /tmp/restore.log 2>&1 || { tail -20 /tmp/restore.log; exit 1; }
+          Q() { sudo -u postgres psql -h /tmp -p 55432 -U postgres -d postgres -tAc "$1"; }
+          echo "tables: $(Q "select count(*) from information_schema.tables where table_schema='public'")"
+          echo "foreign keys: $(Q "select count(*) from pg_constraint c join pg_class t on t.oid=c.conrelid join pg_namespace n on n.oid=t.relnamespace where c.contype='f' and n.nspname='public'")"
+          echo "functions: $(Q "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'")"
+          for t in groups group_members daily_contributions; do echo "rows $t: $(Q "select count(*) from $t")"; done
+          echo "orphan members: $(Q "select count(*) from group_members m left join groups g on g.id=m.group_id where g.id is null")"
+          echo "orphan contributions: $(Q "select count(*) from daily_contributions d left join group_members m on m.id=d.member_id where m.id is null")"
+          echo "sample: $(Q "select name from groups order by created_at limit 1")"
+          shred -u /tmp/dump.sql /tmp/dump2.sql || true
+          sudo -u postgres "$PGBIN/pg_ctl" -D /tmp/pgtest stop >/dev/null || true
+          echo "RESTORE DRILL COMPLETE"
