@@ -52,7 +52,7 @@
       '<div class="mbt-dots"></div><div class="mbt-actions">' +
       '<button type="button" class="mbt-next"></button>' +
       '<button type="button" class="mbt-skip"></button></div></div>';
-    document.body.appendChild(box);
+    (document.querySelector('.misbaha') || document.body).appendChild(box);
     box.addEventListener('click', function (e) { if (e.target === box) finish(); });
     box.querySelector('.mbt-next').addEventListener('click', next);
     box.querySelector('.mbt-skip').addEventListener('click', finish);
