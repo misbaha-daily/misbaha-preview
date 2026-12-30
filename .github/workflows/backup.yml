@@ -4,40 +4,54 @@ on:
     - cron: '23 3 * * *'
   workflow_dispatch:
 jobs:
-  dump-and-verify:
+  backup:
     runs-on: ubuntu-latest
+    env:
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      DBHOST: db.rfwfzqhnqjoqqcgwrcqb.supabase.co
+      DBUSER: postgres
     steps:
-      - name: Install PostgreSQL client
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
-      - name: Dump the groups database
-        env:
-          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      - name: Install PostgreSQL client, server and GnuPG
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql postgresql-contrib postgresql-client gnupg
+
+      - name: Dump the database
         run: |
           set -e
-          pg_dump -h db.rfwfzqhnqjoqqcgwrcqb.supabase.co -p 5432 -U postgres -d postgres \
-            --no-owner --no-privileges -f backup.sql
+          pg_dump -h "$DBHOST" -p 5432 -U "$DBUSER" -d postgres --no-owner --no-privileges -f backup.sql
           echo "dump bytes: $(wc -c < backup.sql)"
-      - name: Restore into a scratch database and compare row counts
-        env:
-          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+
+      - name: Encrypt the dump, then destroy the plaintext
         run: |
           set -e
-          CONN="host=db.rfwfzqhnqjoqqcgwrcqb.supabase.co port=5432 user=postgres dbname=postgres"
-          before=$(psql "$CONN" -tAc "select (select count(*) from groups)||','||(select count(*) from group_members)||','||(select count(*) from daily_contributions)")
+          gpg --batch --yes --symmetric --cipher-algo AES256 \
+              --passphrase "${{ secrets.BACKUP_PASSPHRASE }}" \
+              --output backup.sql.gpg backup.sql
+          shred -u backup.sql || rm -f backup.sql
+          test ! -f backup.sql
+          ls -l backup.sql.gpg
+
+      - name: Restore test on a throwaway local PostgreSQL (never the live project)
+        run: |
+          set -e
+          LIVE="host=$DBHOST port=5432 user=$DBUSER dbname=postgres"
+          before=$(psql "$LIVE" -tAc "select (select count(*) from groups)||','||(select count(*) from group_members)||','||(select count(*) from daily_contributions)")
           echo "live counts (groups,members,contributions): $before"
-          psql "$CONN" -v ON_ERROR_STOP=1 -c "drop database if exists restore_check" \
-            -c "create database restore_check"
-          psql "host=db.rfwfzqhnqjoqqcgwrcqb.supabase.co port=5432 user=postgres dbname=restore_check" \
-            -v ON_ERROR_STOP=1 -f backup.sql > /dev/null
-          after=$(psql "host=db.rfwfzqhnqjoqqcgwrcqb.supabase.co port=5432 user=postgres dbname=restore_check" -tAc \
-            "select (select count(*) from groups)||','||(select count(*) from group_members)||','||(select count(*) from daily_contributions)")
+          export PGDATA=/tmp/pgtest
+          sudo -u postgres initdb -D "$PGDATA" >/dev/null
+          sudo -u postgres pg_ctl -D "$PGDATA" -o "-p 55432 -k /tmp -c listen_addresses=''" -l /tmp/pg.log start
+          sleep 2
+          gpg --batch --yes --decrypt --passphrase "${{ secrets.BACKUP_PASSPHRASE }}" --output /tmp/restore.sql backup.sql.gpg
+          psql "host=/tmp port=55432 user=postgres dbname=postgres" -v ON_ERROR_STOP=1 -f /tmp/restore.sql > /tmp/restore.log 2>&1 || { tail -20 /tmp/restore.log; exit 1; }
+          after=$(psql "host=/tmp port=55432 user=postgres dbname=postgres" -tAc "select (select count(*) from groups)||','||(select count(*) from group_members)||','||(select count(*) from daily_contributions)")
           echo "restored counts: $after"
-          psql "$CONN" -c "drop database restore_check"
+          shred -u /tmp/restore.sql || rm -f /tmp/restore.sql
+          sudo -u postgres pg_ctl -D "$PGDATA" stop >/dev/null || true
           if [ "$before" != "$after" ]; then echo "RESTORE MISMATCH"; exit 1; fi
-          echo "RESTORE VERIFIED"
-      - name: Keep the dump
+          echo "RESTORE VERIFIED on the throwaway database"
+
+      - name: Keep only the encrypted dump
         uses: actions/upload-artifact@v4
         with:
-          name: misbaha-groups-dump
-          path: backup.sql
+          name: misbaha-groups-dump-encrypted
+          path: backup.sql.gpg
           retention-days: 90
