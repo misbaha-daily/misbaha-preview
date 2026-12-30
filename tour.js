@@ -32,7 +32,7 @@
       }
     },
     {
-      title: function () { return en() ? 'Listen to the Quran' : 'استمع للقرآن'; },
+      title: function () { return en() ? 'Listen to the Quran with the screen locked' : 'استمع للقرآن مع قفل الشاشة'; },
       text: function () { return en() ? 'Twelve reciters, any surah or verse range, with the repeat you choose.' : 'اثنا عشر قارئًا، اختيار السورة والآيات، وتكرار تختاره أنت.'; },
       stage: function () {
         var bars = '';
