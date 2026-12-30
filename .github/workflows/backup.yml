@@ -43,12 +43,13 @@ jobs:
           sudo -u postgres "$PGBIN/pg_ctl" -D /tmp/pgtest -o "-p 55432 -k /tmp -c listen_addresses=''" -l /tmp/pg.log start
           sleep 3
           gpg --batch --yes --decrypt --passphrase "${{ secrets.BACKUP_PASSPHRASE }}" --output /tmp/restore.sql backup.sql.gpg
-          sudo chmod 644 /tmp/restore.sql
+          grep -v '^CREATE SCHEMA public;' /tmp/restore.sql > /tmp/restore2.sql
+          sudo chmod 644 /tmp/restore2.sql
           sudo -u postgres psql -h /tmp -p 55432 -U postgres -d postgres -c "create extension if not exists pgcrypto" > /dev/null
-          sudo -u postgres env PGOPTIONS="-c check_function_bodies=off" psql -h /tmp -p 55432 -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/restore.sql > /tmp/restore.log 2>&1 || { tail -20 /tmp/restore.log; exit 1; }
+          sudo -u postgres env PGOPTIONS="-c check_function_bodies=off" psql -h /tmp -p 55432 -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/restore2.sql > /tmp/restore.log 2>&1 || { tail -20 /tmp/restore.log; exit 1; }
           after=$(sudo -u postgres psql -h /tmp -p 55432 -U postgres -d postgres -tAc "select (select count(*) from groups)||','||(select count(*) from group_members)||','||(select count(*) from daily_contributions)")
           echo "restored counts: $after"
-          shred -u /tmp/restore.sql || rm -f /tmp/restore.sql
+          shred -u /tmp/restore.sql /tmp/restore2.sql || rm -f /tmp/restore.sql /tmp/restore2.sql
           sudo -u postgres "$PGBIN/pg_ctl" -D /tmp/pgtest stop >/dev/null || true
           if [ "$before" != "$after" ]; then echo "RESTORE MISMATCH"; exit 1; fi
           echo "RESTORE VERIFIED on the throwaway database"
