@@ -47,7 +47,14 @@
   }
 
   function refresh() {
+    updateBeads();
     var n = count(), tg = target();
+    var hint = document.querySelector('.counter .hint');
+    if (hint) {
+      var en = (document.documentElement.lang || 'ar').indexOf('en') === 0;
+      var want = en ? 'tap anywhere' : 'اضغط في أي مكان';
+      if (hint.textContent !== want) hint.textContent = want;
+    }
     var tgEl = $('mbx-target'), meta = $('mbx-meta');
     if (tgEl) {
       if (tg > 0) {
@@ -178,18 +185,88 @@
     if (btn) btn.addEventListener('click', function () { setTimeout(refreshStats, 120); });
   }
 
+
+  // ---------- ٥: حلقة الخرز ٣٣ + الشرابة + العدّ باللمس في أي مكان ----------
+  var BEADS = 33;
+  function buildBeads() {
+    var counter = document.getElementById('counter');
+    if (!counter || document.getElementById('mbx-beads')) return;
+    var wrap = el('div', 'mbx-beads'); wrap.id = 'mbx-beads';
+    for (var i = 0; i < BEADS; i++) {
+      var b = el('span', 'mbx-bead'); b.setAttribute('data-i', String(i));
+      wrap.appendChild(b);
+    }
+    counter.appendChild(wrap);
+    var t = el('div', 'mbx-tassel'); t.id = 'mbx-tassel';
+    t.innerHTML = '<i></i><b></b>';
+    counter.appendChild(t);
+    layoutBeads();
+    window.addEventListener('resize', layoutBeads);
+  }
+  function layoutBeads() {
+    var counter = document.getElementById('counter');
+    var wrap = document.getElementById('mbx-beads');
+    if (!counter || !wrap) return;
+    var w = counter.clientWidth || 0;
+    if (!w) return;
+    var r = w * 0.492;
+    var d = Math.max(8, Math.round(w * 0.064));
+    var beads = wrap.children;
+    for (var i = 0; i < beads.length; i++) {
+      var a = -90 + i * (360 / BEADS);
+      beads[i].style.width = d + 'px';
+      beads[i].style.height = d + 'px';
+      beads[i].style.marginLeft = (-d / 2) + 'px';
+      beads[i].style.marginTop = (-d / 2) + 'px';
+      beads[i].style.transform = 'rotate(' + a + 'deg) translate(0,' + (-r) + 'px)';
+    }
+    var t = document.getElementById('mbx-tassel');
+    if (t) t.style.transform = 'translate(0,' + (r + d * 0.45) + 'px)';
+  }
+  function updateBeads() {
+    var wrap = document.getElementById('mbx-beads');
+    if (!wrap) return;
+    var n = count();
+    var filled = n === 0 ? 0 : (n % BEADS === 0 ? BEADS : n % BEADS);
+    var beads = wrap.children;
+    for (var i = 0; i < beads.length; i++) {
+      var on = i < filled;
+      if (on !== (beads[i].className.indexOf(' on') > -1)) beads[i].className = 'mbx-bead' + (on ? ' on' : '');
+    }
+  }
+  function tapAnywhere() {
+    var root = document.querySelector('.misbaha');
+    if (!root) return;
+    root.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#counter')) return;
+      if (t.closest('button, a, input, select, textarea, label')) return;
+      if (t.closest('[class*="sheet"],[class*="page"],[class*="backdrop"],[class*="overlay"],[class*="menu"],[class*="hm-"],[class*="mbx-"]')) return;
+      if (['stats-open','sound-open','sheet-open','share-open','info-open','reminder-open','qa-open'].some(function (c) { return root.classList.contains(c); })) return;
+      var c = document.getElementById('counter');
+      if (!c) return;
+      c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' }));
+    }, true);
+  }
+
   function boot() {
     buildCounterBits();
+    buildBeads();
+    tapAnywhere();
     buildAuto();
     watchStats();
     refresh();
     // أي تغيير في العدّ أو الهدف يعيد الحساب
+    updateBeads();
     ['count', 'rounds', 'remaining'].forEach(function (id) {
       var n = $(id);
       if (n) new MutationObserver(refresh).observe(n, { childList: true, characterData: true, subtree: true });
     });
     var tg = $('targets');
     if (tg) tg.addEventListener('click', function () { setTimeout(refresh, 40); });
+    var cn = $('count');
+    if (cn) new MutationObserver(function () { updateBeads(); }).observe(cn, { childList: true, characterData: true, subtree: true });
     new MutationObserver(function () {
       refresh();
       stopAuto();
